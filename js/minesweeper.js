@@ -13,6 +13,10 @@
   let timerId, elapsed;
   let longPressTimer = null;
   let bound = false;
+  let cellButtons = [];
+  let boardRows = 0;
+  let boardCols = 0;
+  let boardRoot = null;
 
   function bestKey(diff) {
     return 'minesweeper.' + diff + '.bestTime';
@@ -177,48 +181,30 @@
     }
   }
 
-  function render() {
-    const board = document.getElementById('ms-board');
-    if (!board) return;
-    board.className = 'ms-board ' + difficulty;
-    board.style.gridTemplateColumns = `repeat(${cols}, auto)`;
+  function ensureBoard(board) {
+    if (
+      boardRoot === board &&
+      boardRows === rows &&
+      boardCols === cols &&
+      cellButtons.length === rows * cols &&
+      board.childElementCount === rows * cols
+    ) {
+      return;
+    }
     board.innerHTML = '';
-    board.setAttribute('role', 'grid');
-    board.setAttribute('aria-label', 'Minesweeper board');
-
+    cellButtons = [];
+    boardRows = rows;
+    boardCols = cols;
+    boardRoot = board;
+    const frag = document.createDocumentFragment();
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
-        const cell = grid[r][c];
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'ms-cell';
         btn.setAttribute('role', 'gridcell');
         btn.dataset.r = r;
         btn.dataset.c = c;
-        const where = 'Row ' + (r + 1) + ', column ' + (c + 1) + ', ';
-
-        if (cell.revealed) {
-          btn.classList.add('revealed');
-          btn.disabled = true;
-          if (cell.mine) {
-            btn.setAttribute('aria-label', where + 'mine');
-            btn.classList.add('mine');
-            btn.textContent = '✱';
-          } else if (cell.adj > 0) {
-            btn.setAttribute('aria-label', where + cell.adj + (cell.adj === 1 ? ' adjacent mine' : ' adjacent mines'));
-            btn.classList.add('n' + cell.adj);
-            btn.textContent = String(cell.adj);
-          } else {
-            btn.setAttribute('aria-label', where + 'empty');
-          }
-        } else if (cell.flagged) {
-          btn.classList.add('flagged');
-          btn.textContent = '⚑';
-          btn.setAttribute('aria-label', where + 'flagged');
-        } else {
-          btn.setAttribute('aria-label', where + 'hidden');
-        }
-
         btn.addEventListener('click', (e) => {
           e.preventDefault();
           reveal(r, c);
@@ -227,8 +213,7 @@
           e.preventDefault();
           toggleFlag(r, c);
         });
-
-        btn.addEventListener('touchstart', (e) => {
+        btn.addEventListener('touchstart', () => {
           longPressTimer = setTimeout(() => {
             longPressTimer = 'fired';
             toggleFlag(r, c);
@@ -245,8 +230,56 @@
           clearTimeout(longPressTimer);
           longPressTimer = null;
         });
+        cellButtons.push(btn);
+        frag.appendChild(btn);
+      }
+    }
+    board.appendChild(frag);
+  }
 
-        board.appendChild(btn);
+  function render() {
+    const board = document.getElementById('ms-board');
+    if (!board) return;
+    board.className = 'ms-board ' + difficulty;
+    board.style.gridTemplateColumns = `repeat(${cols}, auto)`;
+    board.setAttribute('role', 'grid');
+    board.setAttribute('aria-label', 'Minesweeper board');
+    ensureBoard(board);
+
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const cell = grid[r][c];
+        const btn = cellButtons[r * cols + c];
+        const where = 'Row ' + (r + 1) + ', column ' + (c + 1) + ', ';
+        let cls = 'ms-cell';
+        let text = '';
+        let label = where + 'hidden';
+        let disabled = false;
+
+        if (cell.revealed) {
+          cls += ' revealed';
+          disabled = true;
+          if (cell.mine) {
+            label = where + 'mine';
+            cls += ' mine';
+            text = '✱';
+          } else if (cell.adj > 0) {
+            label = where + cell.adj + (cell.adj === 1 ? ' adjacent mine' : ' adjacent mines');
+            cls += ' n' + cell.adj;
+            text = String(cell.adj);
+          } else {
+            label = where + 'empty';
+          }
+        } else if (cell.flagged) {
+          cls += ' flagged';
+          text = '⚑';
+          label = where + 'flagged';
+        }
+
+        if (btn.className !== cls) btn.className = cls;
+        if (btn.disabled !== disabled) btn.disabled = disabled;
+        if (btn.textContent !== text) btn.textContent = text;
+        if (btn.getAttribute('aria-label') !== label) btn.setAttribute('aria-label', label);
       }
     }
   }

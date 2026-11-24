@@ -17,6 +17,8 @@
   let timerId = null;
   let bound = false;
   let won = false;
+  let cells = [];
+  let cellsRoot = null;
 
   function bestKey(diff) {
     return 'sudoku.' + diff + '.bestTime';
@@ -242,9 +244,16 @@
     }
   }
 
-  function selectCell(i) {
+  function selectCell(i, moveFocus) {
     selected = i;
     render();
+    if (moveFocus && cells[selected]) {
+      try {
+        cells[selected].focus({ preventScroll: true });
+      } catch {
+        cells[selected].focus();
+      }
+    }
   }
 
   function putNumber(n) {
@@ -282,28 +291,47 @@
     render(true);
   }
 
-  function render(showErrors) {
-    const root = document.getElementById('sudoku-board');
-    if (!root || !user) return;
+  function ensureBoard(root) {
+    if (cellsRoot === root && cells.length === 81 && root.childElementCount === 81) return;
     root.innerHTML = '';
-    const selVal = user[selected];
-
+    cells = [];
+    cellsRoot = root;
+    const frag = document.createDocumentFragment();
     for (let i = 0; i < 81; i++) {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'sudoku-cell';
-      if (given[i]) btn.classList.add('given');
-      if (i === selected) btn.classList.add('selected');
-      else if (selVal && user[i] === selVal) btn.classList.add('same');
-      if (showErrors && user[i] !== 0 && user[i] !== solution[i]) btn.classList.add('error');
-      btn.textContent = user[i] ? String(user[i]) : '';
+      btn.addEventListener('click', () => selectCell(i));
+      cells.push(btn);
+      frag.appendChild(btn);
+    }
+    root.appendChild(frag);
+  }
+
+  function render(showErrors) {
+    const root = document.getElementById('sudoku-board');
+    if (!root || !user) return;
+    ensureBoard(root);
+    const selVal = user[selected];
+
+    for (let i = 0; i < 81; i++) {
+      const btn = cells[i];
+      const isWrong = !!(showErrors && user[i] !== 0 && user[i] !== solution[i]);
+      let cls = 'sudoku-cell';
+      if (given[i]) cls += ' given';
+      if (i === selected) cls += ' selected';
+      else if (selVal && user[i] === selVal) cls += ' same';
+      if (isWrong) cls += ' error';
+      if (btn.className !== cls) btn.className = cls;
+
+      const text = user[i] ? String(user[i]) : '';
+      if (btn.textContent !== text) btn.textContent = text;
+
       let label = 'Row ' + (((i / 9) | 0) + 1) + ', column ' + ((i % 9) + 1) + ', ' + (user[i] ? String(user[i]) : 'empty');
       if (given[i]) label += ', given';
-      if (showErrors && user[i] !== 0 && user[i] !== solution[i]) label += ', wrong';
+      if (isWrong) label += ', wrong';
       if (i === selected) label += ', selected';
-      btn.setAttribute('aria-label', label);
-      btn.addEventListener('click', () => selectCell(i));
-      root.appendChild(btn);
+      if (btn.getAttribute('aria-label') !== label) btn.setAttribute('aria-label', label);
     }
   }
 
@@ -366,13 +394,24 @@
     return ov.classList.contains('visible') && ov.getAttribute('aria-hidden') === 'false';
   }
 
+  function isBlockingOverlayOpen(doc) {
+    const d = doc || (typeof document !== 'undefined' ? document : null);
+    if (!d || typeof d.getElementById !== 'function') return false;
+    return (
+      isOverlayOpen(d.getElementById('lb-overlay')) ||
+      isOverlayOpen(d.getElementById('loader-overlay'))
+    );
+  }
+
   function onKey(e) {
     const view = document.getElementById('view-sudoku');
     if (!view || !view.classList.contains('active') || !user) return;
     const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
     if (tag === 'input' || tag === 'textarea' || (e.target && e.target.isContentEditable)) return;
-    if (isOverlayOpen(document.getElementById('sudoku-overlay'))) return;
+    if (isOverlayOpen(document.getElementById('sudoku-overlay')) || isBlockingOverlayOpen()) return;
     const k = e.key;
+    const boardRoot = document.getElementById('sudoku-board');
+    const focusInBoard = !!(boardRoot && boardRoot.contains(document.activeElement));
     if (k >= '1' && k <= '9') {
       e.preventDefault();
       putNumber(Number(k));
@@ -381,16 +420,16 @@
       clearCell();
     } else if (k === 'ArrowLeft') {
       e.preventDefault();
-      selectCell((selected + 80) % 81);
+      selectCell((selected + 80) % 81, focusInBoard);
     } else if (k === 'ArrowRight') {
       e.preventDefault();
-      selectCell((selected + 1) % 81);
+      selectCell((selected + 1) % 81, focusInBoard);
     } else if (k === 'ArrowUp') {
       e.preventDefault();
-      selectCell((selected + 72) % 81);
+      selectCell((selected + 72) % 81, focusInBoard);
     } else if (k === 'ArrowDown') {
       e.preventDefault();
-      selectCell((selected + 9) % 81);
+      selectCell((selected + 9) % 81, focusInBoard);
     }
   }
 
@@ -473,6 +512,6 @@
   };
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { canPlace, isOverlayOpen };
+    module.exports = { canPlace, isOverlayOpen, isBlockingOverlayOpen };
   }
 })(typeof window !== 'undefined' ? window : globalThis);

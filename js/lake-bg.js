@@ -21,6 +21,7 @@
   let raf = 0;
   let lastTs = 0;
   let running = false;
+  let topGrad = null;
 
   const pads = [];
   const ripples = [];
@@ -50,9 +51,13 @@
     canvas.style.width = w + 'px';
     canvas.style.height = h + 'px';
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    topGrad = ctx.createLinearGradient(0, 0, 0, h * 0.35);
+    topGrad.addColorStop(0, 'rgba(4,16,24,0.55)');
+    topGrad.addColorStop(1, 'rgba(4,16,24,0)');
     cols = Math.ceil(w / PIXEL) + 4;
     rows = Math.ceil(h / PIXEL) + 4;
     seedDecor();
+    if (reduced) paintStatic();
   }
 
   function seedDecor() {
@@ -171,16 +176,14 @@
       }
       const radius = r.life * r.max;
       const alpha = 1 - r.life;
-      ctx.strokeStyle = 'rgba(57,255,20,' + (alpha * 0.7).toFixed(3) + ')';
-      ctx.lineWidth = PIXEL;
-      ctx.beginPath();
       // chunky ring approximated with rects
+      ctx.fillStyle = 'rgba(57,255,20,' + (alpha * 0.65).toFixed(3) + ')';
       const steps = 16;
       for (let s = 0; s < steps; s++) {
         const a = (s / steps) * Math.PI * 2;
         const pxX = r.x + Math.cos(a) * radius;
         const pxY = r.y + Math.sin(a) * radius;
-        px(pxX, pxY, 'rgba(57,255,20,' + (alpha * 0.65).toFixed(3) + ')');
+        ctx.fillRect(Math.floor(pxX) * PIXEL, Math.floor(pxY) * PIXEL, PIXEL, PIXEL);
       }
     }
   }
@@ -206,7 +209,6 @@
     const parallaxX = (mouseX - 0.5) * 3;
     const parallaxY = (mouseY - 0.5) * 2;
 
-    ctx.clearRect(0, 0, w, h);
     // vignette base
     ctx.fillStyle = C.deep;
     ctx.fillRect(0, 0, w, h);
@@ -224,11 +226,10 @@
     drawRipples();
 
     // top vignette so UI stays readable
-    const grad = ctx.createLinearGradient(0, 0, 0, h * 0.35);
-    grad.addColorStop(0, 'rgba(4,16,24,0.55)');
-    grad.addColorStop(1, 'rgba(4,16,24,0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, w, h * 0.35);
+    if (topGrad) {
+      ctx.fillStyle = topGrad;
+      ctx.fillRect(0, 0, w, h * 0.35);
+    }
 
     if (running && !document.hidden) {
       raf = requestAnimationFrame(frame);
@@ -274,19 +275,19 @@
     else startLoop();
   }
 
+  function paintStatic() {
+    lastTs = performance.now();
+    running = false;
+    frame(lastTs);
+  }
+
   function start() {
     resize();
     window.addEventListener('resize', resize);
-    window.addEventListener('mousemove', onMove, { passive: true });
-    window.addEventListener('click', onClick, { passive: true });
-    document.addEventListener('visibilitychange', onVisibility);
-    if (reduced) {
-      // one static paint
-      lastTs = performance.now();
-      running = true;
-      frame(lastTs);
-      stopLoop();
-    } else {
+    if (!reduced) {
+      window.addEventListener('mousemove', onMove, { passive: true });
+      window.addEventListener('click', onClick, { passive: true });
+      document.addEventListener('visibilitychange', onVisibility);
       startLoop();
     }
   }

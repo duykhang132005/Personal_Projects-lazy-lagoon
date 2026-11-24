@@ -120,10 +120,19 @@
     return ov.classList.contains('visible') && ov.getAttribute('aria-hidden') === 'false';
   }
 
+  function isBlockingOverlayOpen(doc) {
+    const d = doc || (typeof document !== 'undefined' ? document : null);
+    if (!d || typeof d.getElementById !== 'function') return false;
+    return (
+      isOverlayOpen(d.getElementById('lb-overlay')) ||
+      isOverlayOpen(d.getElementById('loader-overlay'))
+    );
+  }
+
   function move(dir) {
     // dir: 'left' | 'right' | 'up' | 'down'
     if (over) return;
-    if (isOverlayOpen(document.getElementById('t48-overlay'))) return;
+    if (isOverlayOpen(document.getElementById('t48-overlay')) || isBlockingOverlayOpen()) return;
     const prev = grid.map((row) => row.slice());
     let gained = 0;
 
@@ -209,6 +218,7 @@
     if (!view || !view.classList.contains('active')) return;
     const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
     if (tag === 'input' || tag === 'textarea' || (e.target && e.target.isContentEditable)) return;
+    if (isOverlayOpen(document.getElementById('t48-overlay')) || isBlockingOverlayOpen()) return;
     const k = e.key.toLowerCase();
     const map = {
       arrowleft: 'left', a: 'left',
@@ -279,6 +289,6 @@
   global.Game2048 = { mount, unmount, refreshLobbyStats, BEST_KEY };
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { SIZE, slideLine, isOverlayOpen };
+    module.exports = { SIZE, slideLine, isOverlayOpen, isBlockingOverlayOpen };
   }
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -28,6 +28,8 @@
   let won = false;
   let bound = false;
   let best = null;
+  let cardEls = [];
+  let cardBoardRoot = null;
 
   function bestKey(diff) {
     return 'memory.' + diff + '.bestMoves';
@@ -118,22 +120,22 @@
     ov.setAttribute('aria-hidden', 'false');
   }
 
-  function render() {
-    const board = document.getElementById('memory-board');
-    if (!board) return;
-    board.className = 'memory-board ' + difficulty;
+  function ensureBoard(board) {
+    if (
+      cardBoardRoot === board &&
+      cardEls.length === cards.length &&
+      board.childElementCount === cards.length
+    ) {
+      return;
+    }
     board.innerHTML = '';
-    cards.forEach((card, i) => {
+    cardEls = [];
+    cardBoardRoot = board;
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < cards.length; i++) {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'memory-card';
-      if (card.flipped || card.matched) btn.classList.add('flipped');
-      if (card.matched) btn.classList.add('matched');
-      btn.disabled = won || card.matched || locked;
-      btn.setAttribute(
-        'aria-label',
-        card.flipped || card.matched ? 'Card ' + card.symbol : 'Face-down card'
-      );
       const front = document.createElement('span');
       front.className = 'memory-face memory-front';
       front.setAttribute('aria-hidden', 'true');
@@ -141,11 +143,30 @@
       const back = document.createElement('span');
       back.className = 'memory-face memory-back';
       back.setAttribute('aria-hidden', 'true');
-      back.textContent = card.symbol;
       btn.appendChild(front);
       btn.appendChild(back);
       btn.addEventListener('click', () => flip(i));
-      board.appendChild(btn);
+      cardEls.push({ btn, back });
+      frag.appendChild(btn);
+    }
+    board.appendChild(frag);
+  }
+
+  function render() {
+    const board = document.getElementById('memory-board');
+    if (!board) return;
+    board.className = 'memory-board ' + difficulty;
+    ensureBoard(board);
+    cards.forEach((card, i) => {
+      const { btn, back } = cardEls[i];
+      if (back.textContent !== card.symbol) back.textContent = card.symbol;
+      const isUp = !!(card.flipped || card.matched);
+      btn.classList.toggle('flipped', isUp);
+      btn.classList.toggle('matched', !!card.matched);
+      const disabled = !!(won || card.matched || locked);
+      if (btn.disabled !== disabled) btn.disabled = disabled;
+      const label = isUp ? 'Card ' + card.symbol : 'Face-down card';
+      if (btn.getAttribute('aria-label') !== label) btn.setAttribute('aria-label', label);
     });
   }
 
@@ -223,6 +244,7 @@
     const pool = pickSymbols(pairCount);
     const deck = shuffle(pool.concat(pool));
     cards = deck.map((symbol) => ({ symbol, flipped: false, matched: false }));
+    cardEls = [];
     flipped = [];
     matched = 0;
     moves = 0;

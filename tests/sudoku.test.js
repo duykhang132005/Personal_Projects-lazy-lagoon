@@ -1,6 +1,6 @@
 const { describe, test } = require('node:test');
 const assert = require('node:assert/strict');
-const { canPlace, isOverlayOpen } = require('../js/sudoku.js');
+const { canPlace, isOverlayOpen, isBlockingOverlayOpen } = require('../js/sudoku.js');
 
 function empty() {
   return Array(81).fill(0);
@@ -53,5 +53,22 @@ describe('Sudoku overlay blocks keys', () => {
 
   test('is open only when the overlay is visible and aria-hidden is false', () => {
     assert.equal(isOverlayOpen(fakeOverlay(true, 'false')), true);
+  });
+
+  test('isBlockingOverlayOpen detects open leaderboard or loader overlays', () => {
+    const makeDoc = (map) => ({ getElementById: (id) => map[id] || null });
+    assert.equal(isBlockingOverlayOpen(makeDoc({})), false);
+    assert.equal(
+      isBlockingOverlayOpen(makeDoc({ 'lb-overlay': fakeOverlay(false, 'true'), 'loader-overlay': fakeOverlay(false, 'true') })),
+      false
+    );
+    assert.equal(
+      isBlockingOverlayOpen(makeDoc({ 'lb-overlay': fakeOverlay(true, 'false') })),
+      true
+    );
+    assert.equal(
+      isBlockingOverlayOpen(makeDoc({ 'loader-overlay': fakeOverlay(true, 'false') })),
+      true
+    );
   });
 });

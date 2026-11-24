@@ -415,11 +415,28 @@
     return ov.classList.contains('visible') && ov.getAttribute('aria-hidden') === 'false';
   }
 
+  function isBlockingOverlayOpen(doc) {
+    const d = doc || (typeof document !== 'undefined' ? document : null);
+    if (!d || typeof d.getElementById !== 'function') return false;
+    return (
+      isOverlayOpen(d.getElementById('lb-overlay')) ||
+      isOverlayOpen(d.getElementById('loader-overlay'))
+    );
+  }
+
   function onKey(e) {
     const view = document.getElementById('view-breakout');
     if (!view || !view.classList.contains('active')) return;
     const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
     if (tag === 'input' || tag === 'textarea' || (e.target && e.target.isContentEditable)) return;
+    if (isBlockingOverlayOpen()) {
+      if (e.type === 'keyup') {
+        const kk = e.key.toLowerCase();
+        if (kk === 'arrowleft' || kk === 'a') keys.left = false;
+        else if (kk === 'arrowright' || kk === 'd') keys.right = false;
+      }
+      return;
+    }
     const k = e.key.toLowerCase();
     if (['arrowleft', 'arrowright', 'a', 'd', ' ', 'arrowup', 'w'].includes(k) || e.code === 'Space') {
       e.preventDefault();
@@ -530,6 +547,6 @@
   global.BreakoutGame = { mount, unmount, refreshLobbyStats, BEST_KEY };
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { isOverlayOpen };
+    module.exports = { isOverlayOpen, isBlockingOverlayOpen };
   }
 })(typeof window !== 'undefined' ? window : globalThis);

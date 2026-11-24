@@ -1,6 +1,6 @@
 const { describe, test } = require('node:test');
 const assert = require('node:assert/strict');
-const { isOverlayOpen } = require('../js/breakout.js');
+const { isOverlayOpen, isBlockingOverlayOpen } = require('../js/breakout.js');
 
 function fakeOverlay(visible, ariaHidden) {
   return {
@@ -19,5 +19,22 @@ describe('Breakout overlay open helper', () => {
 
   test('is open only when the overlay is visible and aria-hidden is false', () => {
     assert.equal(isOverlayOpen(fakeOverlay(true, 'false')), true);
+  });
+
+  test('isBlockingOverlayOpen detects open leaderboard or loader overlays', () => {
+    const makeDoc = (map) => ({ getElementById: (id) => map[id] || null });
+    assert.equal(isBlockingOverlayOpen(makeDoc({})), false);
+    assert.equal(
+      isBlockingOverlayOpen(makeDoc({ 'lb-overlay': fakeOverlay(false, 'true'), 'loader-overlay': fakeOverlay(false, 'true') })),
+      false
+    );
+    assert.equal(
+      isBlockingOverlayOpen(makeDoc({ 'lb-overlay': fakeOverlay(true, 'false') })),
+      true
+    );
+    assert.equal(
+      isBlockingOverlayOpen(makeDoc({ 'loader-overlay': fakeOverlay(true, 'false') })),
+      true
+    );
   });
 });

@@ -233,10 +233,20 @@
     return ov.classList.contains('visible') && ov.getAttribute('aria-hidden') === 'false';
   }
 
+  function isBlockingOverlayOpen(doc) {
+    const d = doc || (typeof document !== 'undefined' ? document : null);
+    if (!d || typeof d.getElementById !== 'function') return false;
+    return (
+      isOverlayOpen(d.getElementById('lb-overlay')) ||
+      isOverlayOpen(d.getElementById('loader-overlay'))
+    );
+  }
+
   function onKey(e) {
     if (!wrap || !wrap.classList.contains('active')) return;
     const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
     if (tag === 'input' || tag === 'textarea' || (e.target && e.target.isContentEditable)) return;
+    if (isBlockingOverlayOpen()) return;
     const k = e.key.toLowerCase();
     if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' ', 'w', 'a', 's', 'd'].includes(k) || e.code === 'Space') {
       e.preventDefault();
@@ -325,6 +335,6 @@
   global.SnakeGame = { mount, unmount, refreshLobbyStats, BEST_KEY };
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { isOverlayOpen };
+    module.exports = { isOverlayOpen, isBlockingOverlayOpen };
   }
 })(typeof window !== 'undefined' ? window : globalThis);
