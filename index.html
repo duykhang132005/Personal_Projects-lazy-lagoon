@@ -103,7 +103,7 @@
           </div>
           <div class="game-stage">
             <div class="snake-wrap">
-              <canvas id="snake-canvas" width="400" height="400" aria-label="Snake game canvas"></canvas>
+              <canvas id="snake-canvas" width="400" height="400" role="img" aria-label="Snake game canvas"></canvas>
               <div class="dpad" aria-label="Direction pad">
                 <button type="button" class="btn up" data-dir="0,-1" aria-label="Up">^</button>
                 <button type="button" class="btn left" data-dir="-1,0" aria-label="Left">&lt;</button>
@@ -156,7 +156,7 @@
               </div>
               <p class="hint">Magic square win: three numbers summing to 15.</p>
             </div>
-            <div id="ttt-board" class="ttt-board" role="grid" aria-label="Tic-Tac-Toe board"></div>
+            <div id="ttt-board" class="ttt-board" role="group" aria-label="Tic-Tac-Toe board"></div>
           </div>
         </div>
       </section>
@@ -192,7 +192,7 @@
               </div>
               <p class="hint" id="sudoku-check-msg" aria-live="polite" aria-atomic="true">Tap a cell, then a number. Keys 1-9 / Delete.</p>
             </div>
-            <div id="sudoku-board" class="sudoku-board" role="grid" aria-label="Sudoku board"></div>
+            <div id="sudoku-board" class="sudoku-board" role="group" aria-label="Sudoku board"></div>
           </div>
         </div>
       </section>
@@ -216,7 +216,7 @@
               </div>
               <p class="hint">Flip two cards. Match all pairs with as few moves as you can.</p>
             </div>
-            <div id="memory-board" class="memory-board medium" role="grid" aria-label="Memory board"></div>
+            <div id="memory-board" class="memory-board medium" role="group" aria-label="Memory board"></div>
           </div>
         </div>
       </section>
@@ -257,7 +257,7 @@
           </div>
           <div class="game-stage">
             <div class="breakout-wrap">
-              <canvas id="breakout-canvas" width="480" height="360" aria-label="Breakout game canvas"></canvas>
+              <canvas id="breakout-canvas" width="480" height="360" role="img" aria-label="Breakout game canvas"></canvas>
               <p class="hint">Mouse / touch / arrows move paddle. Space launches or pauses.</p>
             </div>
           </div>

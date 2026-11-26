@@ -19,6 +19,8 @@
   let aiThinking = false;
   let aiTimer = 0; // pending AI move; cleared on reset/unmount so it never lands on a new board
   let lastResult = null; // 'X' | 'O' | 'draw'
+  let cells = [];
+  let cellsRoot = null;
 
   function emptyBoard() {
     return Array(9).fill(null);
@@ -132,20 +134,39 @@
     ov.setAttribute('aria-hidden', 'true');
   }
 
+  function ensureBoard(root) {
+    if (cellsRoot === root && cells.length === 9 && root.childElementCount === 9) return;
+    root.innerHTML = '';
+    cells = [];
+    cellsRoot = root;
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < 9; i++) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ttt-cell';
+      btn.addEventListener('click', () => play(i));
+      cells.push(btn);
+      frag.appendChild(btn);
+    }
+    root.appendChild(frag);
+  }
+
   function render() {
     const root = document.getElementById('ttt-board');
     if (!root) return;
-    root.innerHTML = '';
+    ensureBoard(root);
     board.forEach((val, i) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'ttt-cell' + (val === 'O' ? ' o' : '');
-      if (winCells && winCells.includes(i)) btn.classList.add('win');
-      btn.textContent = val || '';
-      btn.disabled = over || val != null || aiThinking || (mode === 'pvai' && turn === 'O');
-      btn.setAttribute('aria-label', 'Cell ' + (i + 1) + (val ? ', ' + val : ', empty'));
-      btn.addEventListener('click', () => play(i));
-      root.appendChild(btn);
+      const btn = cells[i];
+      let cls = 'ttt-cell';
+      if (val === 'O') cls += ' o';
+      if (winCells && winCells.includes(i)) cls += ' win';
+      if (btn.className !== cls) btn.className = cls;
+      const text = val || '';
+      if (btn.textContent !== text) btn.textContent = text;
+      const disabled = over || val != null || aiThinking || (mode === 'pvai' && turn === 'O');
+      if (btn.disabled !== disabled) btn.disabled = disabled;
+      const label = 'Cell ' + (i + 1) + (val ? ', ' + val : ', empty');
+      if (btn.getAttribute('aria-label') !== label) btn.setAttribute('aria-label', label);
     });
     document.querySelectorAll('[data-ttt-mode]').forEach((b) => {
       const on = b.getAttribute('data-ttt-mode') === mode;

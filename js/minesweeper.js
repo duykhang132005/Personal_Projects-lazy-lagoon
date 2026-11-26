@@ -202,7 +202,6 @@
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'ms-cell';
-        btn.setAttribute('role', 'gridcell');
         btn.dataset.r = r;
         btn.dataset.c = c;
         btn.addEventListener('click', (e) => {
@@ -242,7 +241,7 @@
     if (!board) return;
     board.className = 'ms-board ' + difficulty;
     board.style.gridTemplateColumns = `repeat(${cols}, auto)`;
-    board.setAttribute('role', 'grid');
+    board.setAttribute('role', 'group');
     board.setAttribute('aria-label', 'Minesweeper board');
     ensureBoard(board);
 
