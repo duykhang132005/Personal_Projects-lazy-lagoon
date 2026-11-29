@@ -559,6 +559,7 @@ a:hover { text-shadow: var(--neon-glow); }
 }
 
 .ttt-cell:hover:not(:disabled) { background: var(--neon-soft); }
+.ttt-cell:focus-visible { outline: 2px solid var(--neon); outline-offset: -2px; z-index: 1; }
 .ttt-cell:disabled { cursor: default; opacity: 0.95; }
 .ttt-cell.win { background: rgba(57,255,20,0.25); box-shadow: var(--neon-glow); }
 .ttt-cell.o { color: #7ec8ff; text-shadow: 0 0 12px rgba(126,200,255,0.5); }
@@ -813,6 +814,7 @@ a:hover { text-shadow: var(--neon-glow); }
   border-color: var(--neon);
   box-shadow: var(--neon-glow), 0 4px 14px rgba(0, 0, 0, 0.45);
 }
+.memory-card:focus-visible { outline: 2px solid var(--neon); outline-offset: -2px; z-index: 2; }
 
 .memory-face {
   position: absolute;

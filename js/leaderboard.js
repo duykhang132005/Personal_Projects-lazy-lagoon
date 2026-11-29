@@ -485,6 +485,7 @@
       const on = btn.getAttribute('data-lb-game') === uiState.game;
       btn.classList.toggle('active', on);
       btn.setAttribute('aria-selected', on ? 'true' : 'false');
+      btn.tabIndex = on ? 0 : -1;
     });
     const sub = root.querySelector('.lb-subtabs');
     if (sub) {
@@ -494,6 +495,59 @@
         const on = btn.getAttribute('data-lb-diff') === uiState.difficulty;
         btn.classList.toggle('active', on);
         btn.setAttribute('aria-selected', on ? 'true' : 'false');
+        btn.tabIndex = on ? 0 : -1;
+      });
+    }
+    const panel = root.querySelector('[data-lb-panel]');
+    if (panel) {
+      const ids = ['lb-tab-' + uiState.game];
+      if (needsDifficulty(uiState.game)) ids.push('lb-diff-' + uiState.difficulty);
+      panel.setAttribute('aria-labelledby', ids.join(' '));
+    }
+  }
+
+  function selectGameTab(game) {
+    uiState.game = game;
+    if (needsDifficulty(uiState.game) && !DIFFS.includes(uiState.difficulty)) {
+      uiState.difficulty = 'easy';
+    }
+    renderModal();
+  }
+
+  function selectDiffTab(diff) {
+    uiState.difficulty = diff;
+    renderModal();
+  }
+
+  function onTabListKey(e, tabs, activate) {
+    if (!tabs.length) return;
+    const i = tabs.indexOf(e.target);
+    if (i < 0) return;
+    let next = -1;
+    if (e.key === 'ArrowRight') next = (i + 1) % tabs.length;
+    else if (e.key === 'ArrowLeft') next = (i - 1 + tabs.length) % tabs.length;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = tabs.length - 1;
+    else return;
+    e.preventDefault();
+    const btn = tabs[next];
+    activate(btn);
+    btn.focus();
+  }
+
+  function bindTabLists(root) {
+    const gameList = root.querySelector('.lb-tabs');
+    if (gameList) {
+      gameList.addEventListener('keydown', (e) => {
+        const tabs = Array.from(gameList.querySelectorAll('[data-lb-game]'));
+        onTabListKey(e, tabs, (btn) => selectGameTab(btn.getAttribute('data-lb-game')));
+      });
+    }
+    const diffList = root.querySelector('.lb-subtabs');
+    if (diffList) {
+      diffList.addEventListener('keydown', (e) => {
+        const tabs = Array.from(diffList.querySelectorAll('[data-lb-diff]'));
+        onTabListKey(e, tabs, (btn) => selectDiffTab(btn.getAttribute('data-lb-diff')));
       });
     }
   }
@@ -508,7 +562,9 @@
         '<div class="lb-tabs diff-group" role="tablist" aria-label="Game">' +
         GAMES.map(
           (g) =>
-            '<button type="button" class="btn btn-sm" role="tab" data-lb-game="' +
+            '<button type="button" class="btn btn-sm" role="tab" id="lb-tab-' +
+            g +
+            '" data-lb-game="' +
             g +
             '">' +
             gameTitle(g) +
@@ -518,7 +574,9 @@
         '<div class="lb-subtabs diff-group" role="tablist" aria-label="Difficulty" hidden>' +
         DIFFS.map(
           (d) =>
-            '<button type="button" class="btn btn-sm" role="tab" data-lb-diff="' +
+            '<button type="button" class="btn btn-sm" role="tab" id="lb-diff-' +
+            d +
+            '" data-lb-diff="' +
             d +
             '">' +
             d.charAt(0).toUpperCase() +
@@ -526,24 +584,20 @@
             '</button>'
         ).join('') +
         '</div>' +
-        '<div class="lb-panel" data-lb-panel></div>' +
+        '<div class="lb-panel" data-lb-panel role="tabpanel"></div>' +
         '<p class="hint lb-note" data-lb-note></p>';
 
       body.querySelectorAll('[data-lb-game]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          uiState.game = btn.getAttribute('data-lb-game');
-          if (needsDifficulty(uiState.game) && !DIFFS.includes(uiState.difficulty)) {
-            uiState.difficulty = 'easy';
-          }
-          renderModal();
+          selectGameTab(btn.getAttribute('data-lb-game'));
         });
       });
       body.querySelectorAll('[data-lb-diff]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          uiState.difficulty = btn.getAttribute('data-lb-diff');
-          renderModal();
+          selectDiffTab(btn.getAttribute('data-lb-diff'));
         });
       });
+      bindTabLists(body);
     }
 
     const panel = body.querySelector('[data-lb-panel]');
@@ -593,7 +647,7 @@
     }
     if (e.key !== 'Tab') return;
     const items = Array.from(ov.querySelectorAll('button:not([disabled])')).filter(
-      (b) => !b.closest('[hidden]')
+      (b) => !b.closest('[hidden]') && b.tabIndex !== -1
     );
     if (!items.length) return;
     const first = items[0];
