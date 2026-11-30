@@ -22,6 +22,7 @@
   let lastTs = 0;
   let running = false;
   let topGrad = null;
+  let resizeRaf = 0;
 
   const pads = [];
   const ripples = [];
@@ -281,9 +282,18 @@
     frame(lastTs);
   }
 
+  // Coalesce bursts of resize events into one frame, like Snake and Breakout.
+  function onResize() {
+    if (resizeRaf) return;
+    resizeRaf = requestAnimationFrame(() => {
+      resizeRaf = 0;
+      resize();
+    });
+  }
+
   function start() {
     resize();
-    window.addEventListener('resize', resize);
+    window.addEventListener('resize', onResize);
     if (!reduced) {
       window.addEventListener('mousemove', onMove, { passive: true });
       window.addEventListener('click', onClick, { passive: true });

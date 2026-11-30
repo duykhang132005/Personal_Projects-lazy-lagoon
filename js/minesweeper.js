@@ -228,7 +228,7 @@
         btn.addEventListener('touchmove', () => {
           clearTimeout(longPressTimer);
           longPressTimer = null;
-        });
+        }, { passive: true });
         cellButtons.push(btn);
         frag.appendChild(btn);
       }
