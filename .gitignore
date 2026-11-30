@@ -1,7 +1,10 @@
 .DS_Store
 Thumbs.db
-tools/node_modules/
-tools/package-lock.json
+.githooks/
+.github/
+package.json
+tests/
+tools/
 server/
 js/leaderboard-config.js
 online-leaderboard-wip/
