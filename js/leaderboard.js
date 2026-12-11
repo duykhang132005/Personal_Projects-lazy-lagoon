@@ -1,4 +1,4 @@
-/* Lazy Lagoon - shared seed JSON + device-local overlay */
+/* Lazy Lagoon - shared seed JSON + optional online board + device-local overlay */
 (function (global) {
   const STORAGE_KEY = 'leaderboard.local';
   const LEGACY_PENDING_KEY = 'leaderboard.pending';
@@ -13,6 +13,10 @@
   let boardCache = null;
   let seedCache = null;
   let seedFailed = false;
+  // Online board (see js/leaderboard-config.js). status: 'off' | 'loading' | 'ok' | 'failed'
+  let remoteCache = null;
+  let remoteStatus = 'off';
+  let remotePromise = null;
   let lastFocus = null;
   let roundSubmitted = false;
   let uiState = { game: 'snake', difficulty: 'easy' };
@@ -218,7 +222,93 @@
       seedFailed = true;
     }
     boardCache = null;
+    startRemoteLoad();
     return seedCache;
+  }
+
+  /** Online API base URL from js/leaderboard-config.js, or '' when not configured. */
+  function apiBase() {
+    const cfg = global.LAZY_LAGOON_CONFIG || {};
+    const raw = String(cfg.leaderboardApi || '').trim().replace(/\/+$/, '');
+    return /^https?:\/\/[^\s]+$/i.test(raw) ? raw : '';
+  }
+
+  function apiTimeout() {
+    const cfg = global.LAZY_LAGOON_CONFIG || {};
+    const ms = Number(cfg.leaderboardTimeoutMs);
+    return Number.isFinite(ms) && ms > 0 ? ms : 4000;
+  }
+
+  async function fetchWithTimeout(url, opts) {
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = setTimeout(() => ctrl && ctrl.abort(), apiTimeout());
+    try {
+      return await fetch(url, { ...opts, signal: ctrl ? ctrl.signal : undefined });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /** Fetch the online top 10 boards. Any failure leaves the offline behavior untouched. */
+  async function loadRemote() {
+    const base = apiBase();
+    if (!base) {
+      remoteCache = null;
+      remoteStatus = 'off';
+      return null;
+    }
+    remoteStatus = 'loading';
+    try {
+      const res = await fetchWithTimeout(base + '/scores', { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      if (!data || !data.ok || !data.board) throw new Error('Bad response');
+      remoteCache = normalizeBoard(data.board);
+      remoteStatus = 'ok';
+    } catch {
+      remoteCache = null;
+      remoteStatus = 'failed';
+    }
+    boardCache = null;
+    return remoteCache;
+  }
+
+  /** Load the online board in the background and refresh the modal when it arrives. */
+  function startRemoteLoad() {
+    remotePromise = loadRemote().then(() => {
+      if (typeof document === 'undefined') return;
+      const ov = document.getElementById('lb-overlay');
+      if (ov && ov.classList.contains('visible')) renderModal();
+    });
+    return remotePromise;
+  }
+
+  /** Send a qualifying score to the online board. Never throws. */
+  async function submitRemote(game, difficulty, entry) {
+    const base = apiBase();
+    if (!base) return { status: 'off' };
+    try {
+      const body = { game, name: entry.name, score: entry.score };
+      if (difficulty) body.difficulty = difficulty;
+      if (entry.mode) body.mode = entry.mode;
+      const res = await fetchWithTimeout(base + '/scores', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      let data = null;
+      try {
+        data = await res.json();
+      } catch {
+        data = null;
+      }
+      if (res.ok && data && data.ok && data.entry) {
+        return { status: 'ok', entry: data.entry, kept: !!data.kept };
+      }
+      return { status: res.status === 429 ? 'busy' : 'rejected' };
+    } catch {
+      return { status: 'unreachable' };
+    }
   }
 
   /** Device-only overlay from localStorage (never the seed). */
@@ -253,7 +343,8 @@
 
   function loadBoard() {
     if (boardCache) return cloneBoard(boardCache);
-    const merged = mergeBoards(seedCache || emptyBoard(), loadLocalOverlay());
+    const shared = remoteCache ? mergeBoards(seedCache || emptyBoard(), remoteCache) : seedCache || emptyBoard();
+    const merged = mergeBoards(shared, loadLocalOverlay());
     boardCache = cloneBoard(merged);
     return cloneBoard(boardCache);
   }
@@ -326,7 +417,7 @@
     }
 
     const local = loadLocalOverlay();
-    const merged = mergeBoards(seedCache || emptyBoard(), local);
+    const merged = loadBoard();
     if (!qualifies(merged, game, difficulty, score)) {
       return {
         ok: false,
@@ -346,15 +437,40 @@
     );
     if (!entry) return { ok: false, message: 'Invalid score.' };
 
+    // Online board first (when configured) so the device copy can reuse the server's
+    // timestamp. Same name + score + time means the merged list shows it only once.
+    const remote = await submitRemote(game, difficulty, entry);
+    if (remote.status === 'ok') {
+      const serverEntry = normalizeEntry(remote.entry, game);
+      if (serverEntry) {
+        entry.name = serverEntry.name;
+        entry.score = serverEntry.score;
+        entry.at = serverEntry.at;
+      }
+    }
+
     insertEntry(local, game, difficulty, entry);
     saveLocalOverlay(local);
     roundSubmitted = true;
+
+    let message = 'Saved on this device.';
+    if (remote.status === 'ok') {
+      message = remote.kept ? 'Saved to the online leaderboard.' : 'Saved on this device. Not in the online top 10.';
+      startRemoteLoad();
+    } else if (remote.status === 'busy') {
+      message = 'Saved on this device. The online board is busy, too many submits for now.';
+    } else if (remote.status === 'rejected') {
+      message = 'Saved on this device. The online board did not accept this score.';
+    } else if (remote.status === 'unreachable') {
+      message = 'Saved on this device (online board unreachable).';
+    }
 
     return {
       ok: true,
       entry,
       local: true,
-      message: 'Saved on this device.',
+      online: remote.status === 'ok',
+      message,
     };
   }
 
@@ -609,9 +725,17 @@
     panel.innerHTML = '';
     panel.appendChild(renderTable(uiState.game, list));
 
-    note.textContent = seedFailed
+    note.textContent = boardNote();
+  }
+
+  function boardNote() {
+    if (remoteStatus === 'ok') return 'Top 10 (online).';
+    const offline = seedFailed
       ? 'Shared scores could not load. Serve the site over http (not file://) to see them. Showing this device only.'
       : 'Top 10 (shared seed + this device).';
+    if (remoteStatus === 'loading') return offline + ' Checking the online board...';
+    if (remoteStatus === 'failed') return 'Online board unreachable. ' + offline;
+    return offline;
   }
 
   function showModal() {
@@ -671,6 +795,7 @@
       boardCache = null;
       await loadSeed();
       renderModal();
+      if (remotePromise) await remotePromise;
     });
     document.getElementById('lb-overlay')?.addEventListener('click', (e) => {
       if (e.target && e.target.id === 'lb-overlay') hideModal();
@@ -691,6 +816,7 @@
     hideModal,
     renderModal,
     loadSeed,
+    loadRemote,
     loadBoard,
     loadLocalOverlay,
     mergeBoards,

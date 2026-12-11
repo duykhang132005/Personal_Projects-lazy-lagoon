@@ -6,5 +6,4 @@ package.json
 tests/
 tools/
 server/
-js/leaderboard-config.js
 online-leaderboard-wip/

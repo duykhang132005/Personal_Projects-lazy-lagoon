@@ -15,6 +15,8 @@
   let started = false;
   let elapsed = 0;
   let timerId = null;
+  let startedAt = 0;
+  let hiddenAt = 0;
   let bound = false;
   let won = false;
   let cells = [];
@@ -167,17 +169,61 @@
     return { solution: filled, puzzle: puzzleBoard };
   }
 
+  function elapsedSeconds(startedAt, now, hiddenAt) {
+    if (!startedAt) return 0;
+    const end = hiddenAt || now;
+    return Math.max(0, Math.floor((end - startedAt) / 1000));
+  }
+
+  function shiftStartedAt(startedAt, hiddenAt, now) {
+    if (!startedAt || !hiddenAt) return startedAt;
+    return startedAt + (now - hiddenAt);
+  }
+
   function stopTimer() {
     clearInterval(timerId);
     timerId = null;
   }
 
+  function syncElapsed() {
+    elapsed = elapsedSeconds(startedAt, Date.now(), hiddenAt);
+    return elapsed;
+  }
+
   function startTimer() {
-    stopTimer();
+    if (timerId || won) return;
+    if (!startedAt) startedAt = Date.now();
     timerId = setInterval(() => {
-      elapsed++;
+      if (!hiddenAt && !won) {
+        syncElapsed();
+        updateHud();
+      }
+    }, 250);
+  }
+
+  // Auto-pause the clock when the tab is hidden. There is no pause UI, so
+  // hidden time is subtracted from startedAt when the tab comes back and
+  // the clock runs again. The clock only counts while the page is visible.
+  function onVisibility() {
+    const view = document.getElementById('view-sudoku');
+    const active = !!view && view.classList.contains('active');
+    if (document.hidden) {
+      if (!active || won || !started || !startedAt || hiddenAt) return;
+      hiddenAt = Date.now();
+      syncElapsed();
+      stopTimer();
+      return;
+    }
+    if (!hiddenAt) return;
+    if (startedAt && !won) {
+      startedAt = shiftStartedAt(startedAt, hiddenAt, Date.now());
+      hiddenAt = 0;
+      syncElapsed();
       updateHud();
-    }, 1000);
+      startTimer();
+    } else {
+      hiddenAt = 0;
+    }
   }
 
   function updateHud() {
@@ -203,6 +249,8 @@
     started = false;
     won = false;
     elapsed = 0;
+    startedAt = 0;
+    hiddenAt = 0;
     stopTimer();
     if (global.LazyLeaderboard) LazyLeaderboard.resetRound();
     updateHud();
@@ -267,6 +315,7 @@
     if (n !== 0 && user.every((v, i) => v === solution[i])) {
       won = true;
       stopTimer();
+      syncElapsed();
       LazyStorage.updateBestLow(bestKey(difficulty), elapsed);
       updateHud();
       refreshLobbyStats();
@@ -447,6 +496,7 @@
     if (bound) return;
     bound = true;
     document.addEventListener('keydown', onKey);
+    document.addEventListener('visibilitychange', onVisibility);
     document.querySelectorAll('[data-sudoku-diff]').forEach((btn) => {
       btn.addEventListener('click', () => {
         hideOverlay();
@@ -489,12 +539,26 @@
       });
       await newPuzzle();
     } else {
+      // Puzzle is kept across visits; unmount freezes the clock so lobby
+      // time is not counted. Shift startedAt and restart the interval.
+      if (hiddenAt && startedAt && !won) {
+        startedAt = shiftStartedAt(startedAt, hiddenAt, Date.now());
+        hiddenAt = 0;
+        syncElapsed();
+        startTimer();
+      } else if (started && !won) {
+        startTimer();
+      }
       updateHud();
       render();
     }
   }
 
   function unmount() {
+    if (started && !won && startedAt && !hiddenAt) {
+      hiddenAt = Date.now();
+      syncElapsed();
+    }
     stopTimer();
     hideOverlay();
   }
@@ -512,6 +576,6 @@
   };
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { canPlace, isOverlayOpen, isBlockingOverlayOpen };
+    module.exports = { canPlace, isOverlayOpen, isBlockingOverlayOpen, elapsedSeconds, shiftStartedAt };
   }
 })(typeof window !== 'undefined' ? window : globalThis);

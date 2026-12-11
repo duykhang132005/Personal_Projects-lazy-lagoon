@@ -10,7 +10,10 @@
   let grid = [];
   let rows, cols, mineCount;
   let revealed, flagged, started, won, lost;
-  let timerId, elapsed;
+  let timerId = null;
+  let elapsed = 0;
+  let startedAt = 0;
+  let hiddenAt = 0;
   let longPressTimer = null;
   let bound = false;
   let cellButtons = [];
@@ -41,8 +44,9 @@
     won = false;
     lost = false;
     elapsed = 0;
-    clearInterval(timerId);
-    timerId = null;
+    startedAt = 0;
+    hiddenAt = 0;
+    stopTimer();
     if (global.LazyLeaderboard) LazyLeaderboard.resetRound();
     render();
     updateHud();
@@ -102,12 +106,61 @@
     }
   }
 
-  function startTimer() {
+  function elapsedSeconds(startedAt, now, hiddenAt) {
+    if (!startedAt) return 0;
+    const end = hiddenAt || now;
+    return Math.max(0, Math.floor((end - startedAt) / 1000));
+  }
+
+  function shiftStartedAt(startedAt, hiddenAt, now) {
+    if (!startedAt || !hiddenAt) return startedAt;
+    return startedAt + (now - hiddenAt);
+  }
+
+  function stopTimer() {
     clearInterval(timerId);
+    timerId = null;
+  }
+
+  function syncElapsed() {
+    elapsed = elapsedSeconds(startedAt, Date.now(), hiddenAt);
+    return elapsed;
+  }
+
+  function startTimer() {
+    if (timerId || won || lost) return;
+    if (!startedAt) startedAt = Date.now();
     timerId = setInterval(() => {
-      elapsed++;
+      if (!hiddenAt && !won && !lost) {
+        syncElapsed();
+        updateHud();
+      }
+    }, 250);
+  }
+
+  // Auto-pause the clock when the tab is hidden. There is no pause UI, so
+  // hidden time is subtracted from startedAt when the tab comes back and
+  // the clock runs again. The clock only counts while the page is visible.
+  function onVisibility() {
+    const view = document.getElementById('view-minesweeper');
+    const active = !!view && view.classList.contains('active');
+    if (document.hidden) {
+      if (!active || won || lost || !started || !startedAt || hiddenAt) return;
+      hiddenAt = Date.now();
+      syncElapsed();
+      stopTimer();
+      return;
+    }
+    if (!hiddenAt) return;
+    if (startedAt && !won && !lost) {
+      startedAt = shiftStartedAt(startedAt, hiddenAt, Date.now());
+      hiddenAt = 0;
+      syncElapsed();
       updateHud();
-    }, 1000);
+      startTimer();
+    } else {
+      hiddenAt = 0;
+    }
   }
 
   function updateHud() {
@@ -142,7 +195,8 @@
     if (cell.mine) {
       cell.revealed = true;
       lost = true;
-      clearInterval(timerId);
+      stopTimer();
+      syncElapsed();
       for (let i = 0; i < rows; i++) {
         for (let j = 0; j < cols; j++) {
           if (grid[i][j].mine) grid[i][j].revealed = true;
@@ -173,7 +227,8 @@
     const totalSafe = rows * cols - mineCount;
     if (revealed >= totalSafe) {
       won = true;
-      clearInterval(timerId);
+      stopTimer();
+      syncElapsed();
       LazyStorage.updateBestLow(bestKey(difficulty), elapsed);
       updateHud();
       refreshLobbyStats();
@@ -351,6 +406,7 @@
   function bind() {
     if (bound) return;
     bound = true;
+    document.addEventListener('visibilitychange', onVisibility);
     document.querySelectorAll('[data-ms-diff]').forEach((btn) => {
       btn.addEventListener('click', () => setDifficulty(btn.getAttribute('data-ms-diff')));
     });
@@ -377,13 +433,13 @@
   }
 
   function unmount() {
-    clearInterval(timerId);
+    stopTimer();
     hideOverlay();
   }
 
   global.MinesweeperGame = { mount, unmount, refreshLobbyStats, DIFFS, bestKey };
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { countAdjacent, floodReveal };
+    module.exports = { countAdjacent, floodReveal, elapsedSeconds, shiftStartedAt };
   }
 })(typeof window !== 'undefined' ? window : globalThis);
