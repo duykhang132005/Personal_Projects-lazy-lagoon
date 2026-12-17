@@ -701,7 +701,7 @@
         ).join('') +
         '</div>' +
         '<div class="lb-panel" data-lb-panel role="tabpanel"></div>' +
-        '<p class="hint lb-note" data-lb-note></p>';
+        '<p class="hint lb-note" data-lb-note aria-live="polite" aria-atomic="true"></p>';
 
       body.querySelectorAll('[data-lb-game]').forEach((btn) => {
         btn.addEventListener('click', () => {
