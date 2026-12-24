@@ -3,6 +3,7 @@ Thumbs.db
 .githooks/
 .github/
 package.json
+package-lock.json
 tests/
 tools/
 server/

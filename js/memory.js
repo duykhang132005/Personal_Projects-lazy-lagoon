@@ -23,6 +23,7 @@
   let locked = false;
   let flipBackTimer = 0; // mismatch flip-back; cleared on reset/unmount so it never touches a new deck
   let startedAt = 0;
+  let hiddenAt = 0;
   let timerId = null;
   let elapsed = 0;
   let won = false;
@@ -78,18 +79,59 @@
     });
   }
 
+  function elapsedSeconds(startedAt, now, hiddenAt) {
+    if (!startedAt) return 0;
+    const end = hiddenAt || now;
+    return Math.max(0, Math.floor((end - startedAt) / 1000));
+  }
+
+  function shiftStartedAt(startedAt, hiddenAt, now) {
+    if (!startedAt || !hiddenAt) return startedAt;
+    return startedAt + (now - hiddenAt);
+  }
+
   function stopTimer() {
     clearInterval(timerId);
     timerId = null;
+  }
+
+  function syncElapsed() {
+    elapsed = elapsedSeconds(startedAt, Date.now(), hiddenAt);
+    return elapsed;
   }
 
   function startTimer() {
     if (timerId || won) return;
     if (!startedAt) startedAt = Date.now();
     timerId = setInterval(() => {
-      elapsed = Math.floor((Date.now() - startedAt) / 1000);
-      updateHud();
+      if (!hiddenAt && !won) {
+        syncElapsed();
+        updateHud();
+      }
     }, 250);
+  }
+
+  // Freeze the timer while the tab is hidden; shift startedAt when returning.
+  function onVisibility() {
+    const view = document.getElementById('view-memory');
+    const active = !!view && view.classList.contains('active');
+    if (document.hidden) {
+      if (!active || won || !startedAt || hiddenAt) return;
+      hiddenAt = Date.now();
+      syncElapsed();
+      stopTimer();
+      return;
+    }
+    if (!hiddenAt) return;
+    if (startedAt && !won) {
+      startedAt = shiftStartedAt(startedAt, hiddenAt, Date.now());
+      hiddenAt = 0;
+      syncElapsed();
+      updateHud();
+      startTimer();
+    } else {
+      hiddenAt = 0;
+    }
   }
 
   function hideOverlay() {
@@ -218,7 +260,7 @@
   function win() {
     won = true;
     stopTimer();
-    elapsed = Math.floor((Date.now() - startedAt) / 1000);
+    syncElapsed();
     best = LazyStorage.updateBestLow(bestKey(difficulty), moves);
     updateHud();
     refreshLobbyStats();
@@ -250,6 +292,7 @@
     moves = 0;
     locked = false;
     startedAt = 0;
+    hiddenAt = 0;
     elapsed = 0;
     won = false;
     best = LazyStorage.get(bestKey(difficulty), null);
@@ -290,6 +333,7 @@
   function bind() {
     if (bound) return;
     bound = true;
+    document.addEventListener('visibilitychange', onVisibility);
     document.querySelectorAll('[data-memory-diff]').forEach((btn) => {
       btn.addEventListener('click', () => setDifficulty(btn.getAttribute('data-memory-diff')));
     });
@@ -322,6 +366,7 @@
 
   function unmount() {
     stopTimer();
+    hiddenAt = 0;
     if (flipBackTimer) {
       clearFlipBack();
       flipped.forEach((idx) => {
@@ -336,6 +381,6 @@
   global.MemoryGame = { mount, unmount, refreshLobbyStats, DIFFS, bestKey };
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { resolvePair };
+    module.exports = { resolvePair, elapsedSeconds, shiftStartedAt };
   }
 })(typeof window !== 'undefined' ? window : globalThis);
