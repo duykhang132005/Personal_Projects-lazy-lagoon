@@ -60,6 +60,29 @@ a:hover { text-shadow: var(--neon-glow); }
   border: 0;
 }
 
+.skip-link:focus-visible {
+  position: fixed;
+  top: max(0.75rem, env(safe-area-inset-top, 0px));
+  left: max(0.75rem, env(safe-area-inset-left, 0px));
+  z-index: 2000;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0.6rem 1rem;
+  overflow: visible;
+  clip: auto;
+  border: 1px solid var(--neon);
+  border-radius: var(--radius);
+  background: var(--panel-solid);
+  color: var(--text);
+  font-weight: 600;
+  outline: 2px solid var(--neon);
+  outline-offset: 2px;
+  box-shadow: var(--neon-glow);
+}
+
+#main:focus { outline: none; }
+
 .app-shell {
   position: relative;
   max-width: 1100px;

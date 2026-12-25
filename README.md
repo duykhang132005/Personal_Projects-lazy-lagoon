@@ -31,7 +31,7 @@ Open **Leaderboard** from the lobby to see the top 10 for each game (split by Ea
 
 ## Accessibility
 
-Animations calm down if your device prefers reduced motion. Snake and Breakout pause automatically when you switch tabs (and Breakout pauses the timer too), and scores, wins, pauses, and game-over states are announced to screen readers.
+Animations calm down if your device prefers reduced motion. Snake and Breakout pause automatically when you switch tabs, and Minesweeper, Sudoku, Memory Match, and Breakout pause their timers too. Scores, wins, pauses, and game-over states are announced to screen readers.
 
 ## License
 

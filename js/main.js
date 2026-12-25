@@ -141,17 +141,25 @@
   // Hidden overlays use visibility:hidden so their controls cannot receive focus,
   // including synchronous focus calls before a MutationObserver could run.
   function bindOverlayFocus() {
+    let lastOutside = document.activeElement;
+    document.addEventListener('focusin', (e) => {
+      if (e.target && typeof e.target.closest === 'function' && !e.target.closest('.overlay')) {
+        lastOutside = e.target;
+      }
+    });
     document.querySelectorAll('.overlay').forEach((ov) => {
+      if (ov.id === 'loader-overlay') return;
       let previous = null;
       const remember = () => {
-        if (!ov.contains(document.activeElement)) previous = document.activeElement;
+        const active = document.activeElement;
+        if (active && !ov.contains(active) && !(active.closest && active.closest('.overlay'))) {
+          previous = active;
+        } else {
+          previous = lastOutside;
+        }
       };
       ov.addEventListener('focusin', () => {
         if (!previous) previous = lastOutside;
-      });
-      let lastOutside = document.activeElement;
-      document.addEventListener('focusin', (e) => {
-        if (!ov.contains(e.target)) lastOutside = e.target;
       });
       new MutationObserver(() => {
         if (ov.getAttribute('aria-hidden') === 'false') {
